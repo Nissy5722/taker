@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>オリジナル・ナンジャモンジャ</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .card-img { height: 40vh; object-fit: contain; }
+        body { touch-action: manipulation; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        function App() {
+            const [scene, setScene] = useState('setup');
+            const [players, setPlayers] = useState([]);
+            const [nameInput, setNameInput] = useState('');
+            const [images, setImages] = useState([]);
+            const [count, setCount] = useState(5);
+            const [deck, setDeck] = useState([]);
+            const [current, setCurrent] = useState(0);
+            const [history, setHistory] = useState(new Set());
+
+            const addPlayer = () => {
+                if (!nameInput.trim()) return;
+                setPlayers([...players, { name: nameInput.trim(), score: 0 }]);
+                setNameInput('');
+            };
+
+            const handleFile = (e) => {
+                const files = Array.from(e.target.files);
+                const urls = files.map(f => URL.createObjectURL(f));
+                setImages([...images, ...urls]);
+            };
+
+            const start = () => {
+                if (!images.length || !players.length) return alert('写真とプレイヤーを追加してください');
+                let newDeck = [];
+                images.forEach(img => {
+                    for(let i=0; i<count; i++) newDeck.push(img);
+                });
+                newDeck.sort(() => Math.random() - 0.5);
+                setDeck(newDeck);
+                setHistory(new Set());
+                setCurrent(0);
+                setPlayers(players.map(p => ({ ...p, score: 0 })));
+                setScene('play');
+            };
+
+            const next = (winnerIndex) => {
+                if (winnerIndex !== null) {
+                    const newPlayers = [...players];
+                    newPlayers[winnerIndex].score += 1;
+                    setPlayers(newPlayers);
+                }
+                const currentImg = deck[current];
+                const newHistory = new Set(history);
+                newHistory.add(currentImg);
+                setHistory(newHistory);
+                
+                if (current + 1 < deck.length) {
+                    setCurrent(current + 1);
+                } else {
+                    setScene('result');
+                }
+            };
+
+            if (scene === 'setup') return (
+                <div className="p-4 max-w-md mx-auto space-y-6 mt-4">
+                    <h1 className="text-3xl font-black text-center text-indigo-600 tracking-wider">ナンジャモンジャ</h1>
+                    <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <p className="font-bold mb-3 text-slate-700">1. 参加者を追加</p>
+                        <div className="flex gap-2 mb-4">
+                            <input value={nameInput} onChange={e=>setNameInput(e.target.value)} className="flex-1 border-2 border-slate-200 rounded-xl px-3 py-2" placeholder="名前を入力" />
+                            <button onClick={addPlayer} className="bg-indigo-500 text-white px-5 py-2 rounded-xl font-bold">追加</button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            {players.map((p,i) => <span key={i} className="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 rounded-full text-sm font-bold">{p.name}</span>)}
+                        </div>
+                    </div>
+                    <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <p className="font-bold mb-3 text-slate-700">2. 写真をアップロード</p>
+                        <input type="file" multiple accept="image/*" onChange={handleFile} className="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-indigo-50 file:text-indigo-700" />
+                        <div className="grid grid-cols-4 gap-2 mt-4">
+                            {images.map((img,i) => <img key={i} src={img} className="w-full aspect-square object-cover rounded-lg border border-slate-200" />)}
+                        </div>
+                    </div>
+                    <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex justify-between items-center">
+                        <p className="font-bold text-slate-700">3. 1枚あたりの出現回数</p>
+                        <input type="number" min="1" value={count} onChange={e=>setCount(e.target.value)} className="w-16 border-2 border-slate-200 rounded-xl text-center py-1" />
+                    </div>
+                    <button onClick={start} className="w-full bg-indigo-600 text-white py-4 rounded-2xl font-black text-xl shadow-lg mt-8">ゲーム開始！</button>
+                </div>
+            );
+
+            if (scene === 'play') return (
+                <div className="max-w-md mx-auto h-screen flex flex-col p-4">
+                    <div className="flex justify-between font-bold text-slate-400 mb-4 px-2">
+                        <span>{current + 1} / {deck.length} 枚目</span>
+                        <span>残り {deck.length - current - 1} 枚</span>
+                    </div>
+                    <div className="flex-1 flex items-center justify-center bg-white rounded-3xl shadow-sm mb-6 overflow-hidden border border-slate-200 p-2">
+                        <img src={deck[current]} className="card-img w-full rounded-2xl" />
+                    </div>
+                    <div className="pb-8">
+                        {!history.has(deck[current]) ? (
+                            <div className="text-center">
+                                <p className="text-red-500 font-black mb-2 text-lg">✨ 初登場 ✨</p>
+                                <button onClick={() => next(null)} className="w-full bg-amber-400 text-amber-900 py-6 rounded-2xl font-black text-xl shadow-md border-b-4 border-amber-600 active:border-b-0">
+                                    名前を決めて次へ進む
+                                </button>
+                            </div>
+                        ) : (
+                            <div>
+                                <p className="text-indigo-600 font-black text-center mb-3 text-lg">誰が一番早かった？</p>
+                                <div className="grid grid-cols-2 gap-3">
+                                    {players.map((p,i) => (
+                                        <button key={i} onClick={() => next(i)} className="bg-white border-2 border-indigo-200 text-indigo-700 py-4 rounded-2xl font-bold shadow-sm active:bg-indigo-50 flex flex-col items-center">
+                                            <span>{p.name}</span>
+                                            <span className="text-xs bg-indigo-100 px-2 py-0.5 rounded-full">{p.score} pt</span>
+                                        </button>
+                                    ))}
+                                </div>
+                                <button onClick={() => next(null)} className="w-full mt-4 bg-slate-200 text-slate-600 py-3 rounded-xl font-bold">誰も分からなかった</button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="max-w-md mx-auto p-6 text-center space-y-8 mt-10">
+                    <h2 className="text-4xl font-black text-indigo-600 tracking-widest uppercase">Result</h2>
+                    <div className="space-y-3">
+                        {players.sort((a,b)=>b.score - a.score).map((p,i) => (
+                            <div key={i} className={`flex justify-between items-center p-5 rounded-2xl shadow-sm border ${i === 0 ? 'bg-amber-100 border-amber-300 text-amber-800' : 'bg-white border-slate-200 text-slate-700'}`}>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-2xl font-black">{i+1}位</span>
+                                    <span className="font-bold text-lg">{p.name}</span>
+                                </div>
+                                <span className="font-black text-2xl">{p.score} pt</span>
+                            </div>
+                        ))}
+                    </div>
+                    <button onClick={()=>location.reload()} className="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold text-lg shadow-md mt-8">最初から遊ぶ</button>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
